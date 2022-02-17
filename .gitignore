@@ -573,3 +573,6 @@ compile_commands.json
 lcov.info
 run_tests
 depend
+
+# Build log written by openssl.bat
+/build.log
