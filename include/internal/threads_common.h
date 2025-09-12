@@ -73,10 +73,18 @@ void CRYPTO_THREAD_clean_local(void);
  * https://docs.microsoft.com/en-us/cpp/intrinsics/interlockedor-intrinsic-functions#requirements
  * To work around this problem, we implement a manual locking mechanism for
  * only VC++ 2008 or earlier x86 compilers.
+ *
+ * VC6 gets the Interlocked*64 functions from internal/win_interlocked64.h,
+ * built on cmpxchg8b, which runs on every Windows that VC6 targets.  So
+ * internal/rcu/lock.h and the tests that use OSSL_USE_INTERLOCKEDOR64 have
+ * the 64-bit Interlocked path there as well.
  */
 
 #if defined(_MSC_VER)
 #if (!defined(_M_IX86) || _MSC_VER > 1600)
+#define OSSL_USE_INTERLOCKEDOR64
+#elif _MSC_VER < 1300
+#include "internal/win_interlocked64.h"
 #define OSSL_USE_INTERLOCKEDOR64
 #endif
 #elif defined(__MINGW64__)

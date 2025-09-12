@@ -180,6 +180,40 @@ void ossl_rcu_lock_free(CRYPTO_RCU_LOCK *lock)
     OPENSSL_free(lock);
 }
 
+/*
+ * The Interlocked*64 primitives are unavailable on 32-bit x86 targets old
+ * enough not to expose them; internal/win_interlocked64.h supplies them with
+ * a cmpxchg8b loop.  Doing so lets the rest of this file take the
+ * OSSL_USE_INTERLOCKEDOR64 path unconditionally.
+ */
+#include "internal/win_interlocked64.h"
+
+#ifndef OSSL_USE_INTERLOCKEDOR64
+#define OSSL_USE_INTERLOCKEDOR64
+#endif
+
+#if defined(_M_IX86) && !defined(__GNUC__)
+
+#undef InterlockedOr
+#define InterlockedOr(a, b) crypto_st_InterlockedOr(a, b)
+
+static int32_t crypto_st_InterlockedOr(int32_t volatile *target, int32_t value)
+{
+    int32_t oldValue, newValue;
+
+    do {
+        /* Get the current value of *target */
+        oldValue = *target;
+        /* Compute the new value by ORing the old value with the input value */
+        newValue = oldValue | value;
+        /* Retry while *target still holds the old value */
+    } while (InterlockedCompareExchange(target, newValue, oldValue) != oldValue);
+    /* Return the old value that was ORed */
+    return oldValue;
+}
+
+#endif /* defined(_M_IX86) && !defined(__GNUC__) */
+
 /* Read side acquisition of the current qp */
 static ossl_inline struct rcu_qp *get_hold_current_qp(CRYPTO_RCU_LOCK *lock)
 {
@@ -191,14 +225,14 @@ static ossl_inline struct rcu_qp *get_hold_current_qp(CRYPTO_RCU_LOCK *lock)
     for (;;) {
         CRYPTO_atomic_load_int((int *)&lock->reader_idx, (int *)&qp_idx,
             lock->rw_lock);
-        CRYPTO_atomic_add64(&lock->qp_group[qp_idx].users, (uint64_t)1, &tmp64,
-            lock->rw_lock);
+        CRYPTO_atomic_add64((uint64_t *)&lock->qp_group[qp_idx].users,
+            (uint64_t)1, &tmp64, lock->rw_lock);
         CRYPTO_atomic_load_int((int *)&lock->reader_idx, (int *)&tmp,
             lock->rw_lock);
         if (qp_idx == tmp)
             break;
-        CRYPTO_atomic_add64(&lock->qp_group[qp_idx].users, (uint64_t)-1, &tmp64,
-            lock->rw_lock);
+        CRYPTO_atomic_add64((uint64_t *)&lock->qp_group[qp_idx].users,
+            (uint64_t)-1, &tmp64, lock->rw_lock);
     }
 
     return &lock->qp_group[qp_idx];
@@ -281,9 +315,9 @@ void ossl_rcu_read_unlock(CRYPTO_RCU_LOCK *lock)
         if (data->thread_qps[i].lock == lock) {
             data->thread_qps[i].depth--;
             if (data->thread_qps[i].depth == 0) {
-                CRYPTO_atomic_add64(&data->thread_qps[i].qp->users,
-                    (uint64_t)-1, (uint64_t *)&ret,
-                    lock->rw_lock);
+                CRYPTO_atomic_add64(
+                    (uint64_t *)&data->thread_qps[i].qp->users,
+                    (uint64_t)-1, (uint64_t *)&ret, lock->rw_lock);
                 OPENSSL_assert(ret >= 0);
                 data->thread_qps[i].qp = NULL;
                 data->thread_qps[i].lock = NULL;
@@ -372,7 +406,7 @@ void ossl_synchronize_rcu(CRYPTO_RCU_LOCK *lock)
 
     /* wait for the reader count to reach zero */
     do {
-        CRYPTO_atomic_load(&qp->users, &count, lock->rw_lock);
+        CRYPTO_atomic_load((uint64_t *)&qp->users, &count, lock->rw_lock);
     } while (count != (uint64_t)0);
 
     lock->next_to_retire++;
@@ -466,6 +500,15 @@ static int ossl_win_register_thread_cleanup(void)
     return 1;
 }
 
+#if (_WIN32_WINNT < 0x0500)
+WINBASEAPI
+BOOL
+    WINAPI
+    InitializeCriticalSectionAndSpinCount(
+        LPCRITICAL_SECTION lpCriticalSection,
+        DWORD dwSpinCount);
+#endif
+
 CRYPTO_RWLOCK *CRYPTO_THREAD_lock_new(void)
 {
     CRYPTO_RWLOCK *lock;
@@ -553,8 +596,16 @@ void CRYPTO_THREAD_lock_free(CRYPTO_RWLOCK *lock)
 #define ONCE_DONE 2
 
 /*
- * We don't use InitOnceExecuteOnce because that isn't available in WinXP which
- * we still have to support.
+ * InitOnceExecuteOnce() (and the INIT_ONCE type) are only available on Windows
+ * Vista and later, so they cannot be used on older systems (Windows 2000/XP and
+ * even 9x) or with old toolchains such as Visual C++ 6.0.  Instead we provide
+ * our own one-time initialisation built on a simple interlocked state machine.
+ * CRYPTO_ONCE is defined as a LONG-sized state word whose static initialiser
+ * (CRYPTO_ONCE_STATIC_INIT) zero-fills it, so the initial value of the state
+ * below is guaranteed to be ONCE_UNINITED.  The Interlocked*
+ * functions used here act as full memory barriers, providing the release
+ * (on the running thread) and acquire (on the waiting threads) semantics
+ * needed to publish the effects of init().
  */
 int CRYPTO_THREAD_run_once(CRYPTO_ONCE *once, void (*init)(void))
 {
@@ -611,7 +662,8 @@ int CRYPTO_THREAD_init_local(CRYPTO_THREAD_LOCAL *key, void (*cleanup)(void *))
     do {
         dtor->next = ossl_win_tls_dtors;
     } while (InterlockedCompareExchangePointer((void **)&ossl_win_tls_dtors,
-                                               dtor, dtor->next) != dtor->next);
+                 dtor, dtor->next)
+        != dtor->next);
     dtor->key = *key;
     dtor->cleanup = cleanup;
 
