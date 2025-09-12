@@ -384,7 +384,12 @@ void ERR_HANDLE_set_error(ERR_HANDLE **hdl, int lib, int reason, const char *fmt
 void ERR_HANDLE_vset_error(ERR_HANDLE **hdl, int lib, int reason, const char *fmt, va_list args);
 
 /* Main error raising functions */
-#ifdef BUILDING_OPENSSL
+/*
+ * Old MSVC (VC6) has no variadic macros, so it keeps the comma-expression
+ * form below.  ERR_new(), ERR_set_debug() and ERR_set_error() raise the same
+ * error that ERR_raise_data_int() does through a NULL ERR_HANDLE.
+ */
+#if defined(BUILDING_OPENSSL) && !(defined(_MSC_VER) && _MSC_VER < 1400)
 static ossl_inline void ERR_raise_data_int(const char *file, const int line, const char *func, int lib, int reason, const char *fmt, ...)
 {
     va_list args;

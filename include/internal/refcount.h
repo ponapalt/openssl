@@ -138,6 +138,26 @@ static __inline int CRYPTO_DOWN_REF(CRYPTO_REF_COUNT *refcnt, int *ret)
     return 1;
 }
 
+#elif _MSC_VER < 1300 && defined(_M_IX86)
+/*
+ * VC++ 6.0 miscompiles code around the _InterlockedExchangeAdd() intrinsic,
+ * so use the "lock xadd" function of internal/vc6_xadd.h; that header says
+ * what went wrong.
+ */
+#include "internal/vc6_xadd.h"
+
+static __inline bool CRYPTO_UP_REF(CRYPTO_REF_COUNT *refcnt, int *ret)
+{
+    *ret = (int)ossl_vc6_xadd(&refcnt->val, 1) + 1;
+    return true;
+}
+
+static __inline int CRYPTO_DOWN_REF(CRYPTO_REF_COUNT *refcnt, int *ret)
+{
+    *ret = (int)ossl_vc6_xadd(&refcnt->val, -1) - 1;
+    return 1;
+}
+
 #else
 #pragma intrinsic(_InterlockedExchangeAdd)
 
