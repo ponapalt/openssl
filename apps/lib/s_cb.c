@@ -391,6 +391,7 @@ int ssl_print_point_formats(BIO *out, SSL *s)
 int ssl_print_groups(BIO *out, SSL *s, int noshared)
 {
     int i, ngroups, *groups, nid;
+    const char *name;
 
     ngroups = SSL_get1_groups(s, NULL);
     if (ngroups <= 0)
@@ -403,7 +404,7 @@ int ssl_print_groups(BIO *out, SSL *s, int noshared)
         if (i)
             BIO_puts(out, ":");
         nid = groups[i];
-        const char *name = SSL_group_to_name(s, nid);
+        name = SSL_group_to_name(s, nid);
         if (name == NULL)
             BIO_printf(out, "NID %d", nid);
         else
@@ -420,7 +421,7 @@ int ssl_print_groups(BIO *out, SSL *s, int noshared)
         if (i)
             BIO_puts(out, ":");
         nid = SSL_get_shared_group(s, i);
-        const char *name = SSL_group_to_name(s, nid);
+        name = SSL_group_to_name(s, nid);
         if (name == NULL)
             BIO_printf(out, "%d", nid);
         else

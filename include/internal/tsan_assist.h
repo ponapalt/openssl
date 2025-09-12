@@ -77,7 +77,17 @@
 #define tsan_st_rel(ptr, val) __atomic_store_n((ptr), (val), __ATOMIC_RELEASE)
 #endif
 
-#elif defined(_MSC_VER) && _MSC_VER >= 1200 \
+/*
+ * VC++ 6.0 (_MSC_VER 1200) is deliberately excluded from the intrinsic branch
+ * below.  Its optimizer does not know that the _InterlockedExchangeAdd()
+ * intrinsic ("lock xadd") overwrites the register holding the addend, so in
+ * e.g. tls_setup_handshake() the constant 1 for "return 1" ends up being
+ * taken from the register that xadd has just filled with the old counter
+ * value, and the function returns 0 on the first handshake of every SSL_CTX.
+ * It has a branch of its own further below, which does the "lock xadd" in a
+ * function that is not inlined.
+ */
+#elif defined(_MSC_VER) && _MSC_VER >= 1300 \
     && (defined(_M_IX86) || defined(_M_AMD64) || defined(_M_X64) || defined(_M_ARM64) || (defined(_M_ARM) && _M_ARM >= 7))
 /*
  * There is subtle dependency on /volatile:<iso|ms> command-line option.
@@ -123,6 +133,45 @@
 #define tsan_ld_acq(ptr) (*(ptr))
 #define tsan_st_rel(ptr, val) (*(ptr) = (val))
 #endif
+
+#elif defined(_MSC_VER) && _MSC_VER < 1300 && defined(_M_IX86)
+/*
+ * VC++ 6.0 on x86.  The add is ossl_vc6_xadd() of internal/vc6_xadd.h, a
+ * "lock xadd" in a plain static function, not the _InterlockedExchangeAdd()
+ * intrinsic (see above).
+ *
+ * VC6 gives volatile no acquire or release semantics, so tsan_ld_acq() and
+ * tsan_st_rel() add MemoryBarrier() after the load and before the store, as
+ * internal/rcu/ptr.h does for VC6.  They are plain static functions as well:
+ * the call itself keeps the compiler from moving other memory accesses
+ * across them.  They are for int, the only type they are used with.
+ *
+ * Only 32-bit counters are supported, which is all that x86 has here.
+ */
+#include "internal/e_os.h" /* <windows.h>, for MemoryBarrier() */
+#include "internal/vc6_xadd.h"
+
+#define TSAN_QUALIFIER volatile
+#define tsan_load(ptr) (*(ptr))
+#define tsan_store(ptr, val) (*(ptr) = (val))
+
+static ossl_unused int ossl_tsan_ld_acq_vc6(volatile int *ptr)
+{
+    int val = *ptr;
+
+    MemoryBarrier();
+    return val;
+}
+
+static ossl_unused void ossl_tsan_st_rel_vc6(volatile int *ptr, int val)
+{
+    MemoryBarrier();
+    *ptr = val;
+}
+
+#define tsan_add(ptr, n) ossl_vc6_xadd((volatile long *)(ptr), (long)(n))
+#define tsan_ld_acq(ptr) ossl_tsan_ld_acq_vc6((volatile int *)(ptr))
+#define tsan_st_rel(ptr, val) ossl_tsan_st_rel_vc6((volatile int *)(ptr), (int)(val))
 
 #endif
 
