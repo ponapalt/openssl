@@ -2266,7 +2266,7 @@ static int test_tls13_suppress_early_data_want_write(int idx)
 {
     const unsigned char m[] = "message";
     SSL_CTX *c = NULL, *s = NULL;
-    struct tls13_channel conn = { .c.ssl = NULL, .s.ssl = NULL };
+    struct tls13_channel conn = { { 0 } };
     BIO *cbio = NULL, *sbio = NULL;
     size_t w = 0;
     int i, early_done = 0, test;
@@ -2371,8 +2371,8 @@ static int late_sni_cb(SSL *ssl, int *alert, void *arg)
 static int test_tls13_ticket_unknown_late_cert(int idx)
 {
     SSL_CTX *c = NULL, *s = NULL, *fresh = NULL, *vhost = NULL;
-    struct tls13_channel initial = { .c.ssl = NULL, .s.ssl = NULL };
-    struct tls13_channel resumed = { .c.ssl = NULL, .s.ssl = NULL };
+    struct tls13_channel initial = { { 0 } };
+    struct tls13_channel resumed = { { 0 } };
     SSL_SESSION *sess = NULL;
     int test;
 
@@ -2502,7 +2502,7 @@ static int psk_failure_alert(int variant, int known, int *reason)
 {
     static const unsigned char alpn[] = { 2, 'h', '2' };
     SSL_CTX *c = NULL, *s = NULL;
-    struct tls13_channel conn = { .c.ssl = NULL, .s.ssl = NULL };
+    struct tls13_channel conn = { { 0 } };
     int alert = -1;
 
     if (!TEST_true(create_ssl_ctx_pair(NULL, TLS_server_method(), TLS_client_method(),
@@ -2653,8 +2653,8 @@ static int hrr_cert_cb(SSL *ssl, void *arg)
 static int test_tls13_psk_dropped_after_hrr(void)
 {
     SSL_CTX *c = NULL, *s = NULL, *fresh = NULL;
-    struct tls13_channel initial = { .c.ssl = NULL, .s.ssl = NULL };
-    struct tls13_channel resumed = { .c.ssl = NULL, .s.ssl = NULL };
+    struct tls13_channel initial = { { 0 } };
+    struct tls13_channel resumed = { { 0 } };
     SSL_SESSION *sess = NULL;
     int test;
 
@@ -2742,7 +2742,7 @@ static unsigned int switch_ctx_psk_server_cb(SSL *ssl, const char *identity,
 static int test_tls13_psk_cb_switches_ctx(int idx)
 {
     SSL_CTX *c = NULL, *s = NULL, *mid = NULL, *target = NULL, *vhost = NULL;
-    struct tls13_channel conn = { .c.ssl = NULL, .s.ssl = NULL };
+    struct tls13_channel conn = { { 0 } };
     int test;
 
     late_cert_calls = 0;
@@ -2835,7 +2835,7 @@ static int add_switch_exts(SSL_CTX *ctx, unsigned int base, int count)
 static int test_tls13_psk_cb_switches_custom_exts(int idx)
 {
     SSL_CTX *c = NULL, *s = NULL, *target = NULL, *vhost = NULL;
-    struct tls13_channel conn = { .c.ssl = NULL, .s.ssl = NULL };
+    struct tls13_channel conn = { { 0 } };
     int ntarget = idx == 0 ? SWITCH_EXT_COUNT : 1;
     int test;
 
@@ -2907,8 +2907,8 @@ static int sni_session_ctx_setup(SSL_CTX *c, SSL_CTX *s, SSL_CTX *vhost)
 static int test_tls13_ticket_sni_session_ctx(void)
 {
     SSL_CTX *c = NULL, *s = NULL, *vhost = NULL;
-    struct tls13_channel initial = { .c.ssl = NULL, .s.ssl = NULL };
-    struct tls13_channel resumed = { .c.ssl = NULL, .s.ssl = NULL };
+    struct tls13_channel initial = { { 0 } };
+    struct tls13_channel resumed = { { 0 } };
     SSL_SESSION *sess = NULL;
     int test;
 
