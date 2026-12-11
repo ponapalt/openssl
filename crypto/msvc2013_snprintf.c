@@ -88,9 +88,11 @@ static int msvc_translate_printf_format(const char *format, const char **out,
      * oldest ones (VC6 and friends) do not understand ll or hh either.
      * Translate:
      *
-     *   z, t -> I    (both are pointer-sized on Windows)
+     *   z, t -> I    (both are pointer-sized on Windows; nothing on VC6, see
+     *                 below)
      *   j    -> I64  (intmax_t is 64 bits)
      *   ll   -> I64
+     *   I32  -> nothing on VC6 only (see below)
      *   hh   -> nothing (the argument is promoted to int anyway, so the bare
      *                    conversion specifier does the right thing)
      *
@@ -155,6 +157,19 @@ static int msvc_translate_printf_format(const char *format, const char **out,
                 EMIT_CHAR('4');
                 continue;
             }
+#if _MSC_VER < 1300
+            /*
+             * The VC6 CRT knows "I64" but not "I32", which the msinttypes
+             * <inttypes.h> used with it puts in PRId32, PRIu32, PRIx32 and so
+             * on.  The conversion would print "I32X" literally.  int and long
+             * are 32 bits there, so the bare conversion is the right one.
+             */
+            if (c == 'I' && p[0] == '3' && p[1] == '2') {
+                p += 2;
+                ALLOC_BUF(m);
+                continue;
+            }
+#endif
             if (c == 'h' && *p == 'h') { /* hh -> nothing */
                 p++;
                 ALLOC_BUF(m);
@@ -162,6 +177,16 @@ static int msvc_translate_printf_format(const char *format, const char **out,
             }
             if (c == 'z' || c == 't' || c == 'j') {
                 ALLOC_BUF(m);
+#if _MSC_VER < 1300 && !defined(_WIN64)
+                /*
+                 * The VC6 CRT has no bare "I" (pointer-sized) modifier, only
+                 * "I64": it misparses the conversion and consumes the wrong
+                 * arguments.  size_t and ptrdiff_t are 32 bits there, so
+                 * dropping z and t leaves the plain %u, %d, %x that is right.
+                 */
+                if (c != 'j')
+                    continue;
+#endif
                 EMIT_CHAR('I');
                 if (c == 'j') {
                     EMIT_CHAR('6');
