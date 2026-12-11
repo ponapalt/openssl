@@ -1870,8 +1870,8 @@ static int test_tls13_suppressed_early_data_read_interleave(int idx)
     const unsigned char ordinary[] = "ordinary";
     unsigned char buf[256];
     SSL_CTX *c = NULL, *s = NULL;
-    struct tls13_channel initial = { .c.ssl = NULL, .s.ssl = NULL };
-    struct tls13_channel resumed = { .c.ssl = NULL, .s.ssl = NULL };
+    struct tls13_channel initial = { { 0 } };
+    struct tls13_channel resumed = { { 0 } };
     SSL_SESSION *sess = NULL;
     size_t w = 0, r = 0;
     int test;
@@ -2178,8 +2178,8 @@ static int enable_counted_psk(SSL *cssl, SSL *sssl)
 static int test_tls13_tls12_session_external_psk_early_data(void)
 {
     SSL_CTX *c = NULL, *s = NULL;
-    struct tls13_channel initial = { .c.ssl = NULL, .s.ssl = NULL };
-    struct tls13_channel resumed = { .c.ssl = NULL, .s.ssl = NULL };
+    struct tls13_channel initial = { { 0 } };
+    struct tls13_channel resumed = { { 0 } };
     SSL_SESSION *sess = NULL;
     int test;
 
@@ -2964,8 +2964,8 @@ static int test_tls13_ticket_sni_sid_ctx(int idx)
     int version = idx < 2 ? TLS1_3_VERSION : TLS1_2_VERSION;
     int issued = (idx & 1) == 0;
     SSL_CTX *c = NULL, *s = NULL, *vhost = NULL;
-    struct tls13_channel initial = { .c.ssl = NULL, .s.ssl = NULL };
-    struct tls13_channel resumed = { .c.ssl = NULL, .s.ssl = NULL };
+    struct tls13_channel initial = { { 0 } };
+    struct tls13_channel resumed = { { 0 } };
     SSL_SESSION *sess = NULL;
     unsigned int sid_ctx_len = 0;
     int test;
