@@ -77,7 +77,16 @@
 #define tsan_st_rel(ptr, val) __atomic_store_n((ptr), (val), __ATOMIC_RELEASE)
 #endif
 
-#elif defined(_MSC_VER) && _MSC_VER >= 1200 \
+/*
+ * VC++ 6.0 (_MSC_VER 1200) is deliberately excluded from the intrinsic branch
+ * below.  Its optimizer does not know that the _InterlockedExchangeAdd()
+ * intrinsic ("lock xadd") overwrites the register holding the addend, so in
+ * e.g. tls_setup_handshake() the constant 1 for "return 1" ends up being
+ * taken from the register that xadd has just filled with the old counter
+ * value, and the function returns 0 on the first handshake of every SSL_CTX.
+ * It falls through to the locked generic implementation instead.
+ */
+#elif defined(_MSC_VER) && _MSC_VER >= 1300 \
     && (defined(_M_IX86) || defined(_M_AMD64) || defined(_M_X64) || defined(_M_ARM64) || (defined(_M_ARM) && _M_ARM >= 7))
 /*
  * There is subtle dependency on /volatile:<iso|ms> command-line option.
