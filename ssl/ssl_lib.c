@@ -4875,8 +4875,15 @@ SSL_CTX *SSL_CTX_new_ex(OSSL_LIB_CTX *libctx, const char *propq,
     ret->num_tickets = 2;
 
 #ifndef OPENSSL_NO_QUIC
-    /* only create a cache for client CTX-es */
-    if (meth == OSSL_QUIC_client_method())
+    /*
+     * Only create a cache for client CTX-es. This includes the thread assisted
+     * client method: without a cache every NEW_TOKEN frame fails to be stored.
+     */
+    if (meth == OSSL_QUIC_client_method()
+#if defined(OPENSSL_THREADS)
+        || meth == OSSL_QUIC_client_thread_method()
+#endif
+    )
         if ((ret->tokencache = ossl_quic_new_token_store()) == NULL)
             goto err;
     ret->domain_flags = 0;
