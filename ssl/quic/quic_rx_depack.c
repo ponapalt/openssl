@@ -362,10 +362,13 @@ static int depack_do_frame_new_token(PACKET *pkt, QUIC_CHANNEL *ch,
         return 0;
     }
 
-    /* store the new token in our token cache */
-    if (!ossl_quic_set_peer_token(ossl_quic_port_get_channel_ctx(ch->port),
-            &ch->cur_peer_addr, token, token_len))
-        return 0;
+    /*
+     * Store the new token in our token cache. Tokens are only an optimisation
+     * for future connections, so failing to store one must not discard the
+     * remaining frames of this packet (and leave it unacknowledged).
+     */
+    (void)ossl_quic_set_peer_token(ossl_quic_port_get_channel_ctx(ch->port),
+        &ch->cur_peer_addr, token, token_len);
 
     return 1;
 }
