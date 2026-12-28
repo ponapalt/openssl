@@ -292,6 +292,7 @@ typedef unsigned char OSSL_HTABLE_KEY[OSSL_HTABLE_KEY_SIZE];
     ossl_htable_##name##_resize_(OSSL_HTABLE(name) *t, size_t n)               \
     {                                                                          \
         type *p, *pn;                                                          \
+        size_t i;                                                              \
                                                                                \
         /*                                                                     \
          * Growing is best effort, so a failure here is not an error of the    \
@@ -301,7 +302,7 @@ typedef unsigned char OSSL_HTABLE_KEY[OSSL_HTABLE_KEY_SIZE];
         if (nb == NULL)                                                        \
             return 0;                                                          \
         ossl_htable_init_buckets(nb, n);                                       \
-        for (size_t i = 0; i <= t->mask; i++)                                  \
+        for (i = 0; i <= t->mask; i++)                                         \
             OSSL_QUEUE_FOREACH_DELSAFE (p, pn, name, &t->dyn_buckets[i]) {     \
                 /* The old buckets are discarded whole: no unlinking needed */ \
                 ossl_queue_##name##_init_elem(p);                              \
@@ -384,8 +385,9 @@ typedef unsigned char OSSL_HTABLE_KEY[OSSL_HTABLE_KEY_SIZE];
     ossl_htable_##name##_hash_u64(const OSSL_HTABLE(name) *t, uint64_t x)   \
     {                                                                       \
         unsigned char b[8];                                                 \
+        size_t i;                                                           \
                                                                             \
-        for (size_t i = 0; i < sizeof(b); i++)                              \
+        for (i = 0; i < sizeof(b); i++)                                     \
             b[i] = (unsigned char)(x >> (8 * i));                           \
         return ossl_siphash24_u64(t->key, b, sizeof(b));                    \
     }
@@ -425,7 +427,9 @@ typedef unsigned char OSSL_HTABLE_KEY[OSSL_HTABLE_KEY_SIZE];
 static ossl_unused ossl_inline void
 ossl_htable_init_buckets(OSSL_QUEUE *buckets, size_t n)
 {
-    for (size_t i = 0; i < n; i++)
+    size_t i;
+
+    for (i = 0; i < n; i++)
         ossl_queue_init(&buckets[i]);
 }
 
