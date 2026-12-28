@@ -2844,7 +2844,8 @@ static int test_prefetch_lookup(void)
     if (pf_report)
         TEST_info("%zu lookups in %zu elements: %.1f ns a lookup, "
                   "%.1f ns with the batches of %d prefetched",
-            n, n, (double)t_plain / (double)n, (double)t_prefetched / (double)n,
+            n, n, (double)(int64_t)t_plain / (double)n,
+            (double)(int64_t)t_prefetched / (double)n,
             PF_BATCH);
     ret = 1;
 end:

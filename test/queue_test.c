@@ -1005,7 +1005,8 @@ static int test_prefetch_walk(void)
     if (pf_report)
         TEST_info("walk of %zu elements: %.1f ns an element, "
                   "%.1f ns with the next one prefetched",
-            n, (double)t_plain / (double)n, (double)t_prefetched / (double)n);
+            n, (double)(int64_t)t_plain / (double)n,
+            (double)(int64_t)t_prefetched / (double)n);
 
     /*
      * The queue was walked from the element that was added last. Of the
