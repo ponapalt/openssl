@@ -323,6 +323,16 @@ err:
 }
 
 /*
+ * VC++ 6.0 at /O2 miscompiles test_namemap_lengths(): it keeps len - 1 in a
+ * variable of its own and turns the entry test of the inner loops, 0 < len,
+ * into an unsigned len - 1 > -1, which is never true. The loops are skipped
+ * and |name| keeps the characters of an earlier name.
+ */
+#if defined(_MSC_VER) && _MSC_VER < 1300
+#pragma optimize("g", off)
+#endif
+
+/*
  * Keys are hashed and compared a word at a time, the last word overlapping
  * the one before it. Names of every length around the word size are found
  * under either letter case of any character, and are told apart from a name
@@ -375,6 +385,10 @@ end:
     ossl_namemap_free(nm);
     return ok;
 }
+
+#if defined(_MSC_VER) && _MSC_VER < 1300
+#pragma optimize("", on)
+#endif
 
 int setup_tests(void)
 {
